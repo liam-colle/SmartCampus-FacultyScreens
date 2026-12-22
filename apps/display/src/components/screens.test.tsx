@@ -336,4 +336,15 @@ describe("CtosScreen", () => {
     expect(screen.getByText("ACTIVITY INTERRUPTED")).toBeTruthy();
     expect(container.querySelector(".ctos-emergency")).toBeTruthy();
   });
+
+  it("keeps the pictures of a live source in view while its video track has drawn no frame, and does not wait for the video to have a track", () => {
+    const live = { ...base, kind: "live" as const };
+    // a track exists from the moment the link is answered, but nothing has been drawn: the picture must not be covered
+    const { container, rerender } = render(<CtosScreen screen={live} frame="blob:picture" stream={{} as MediaStream} />);
+    expect(container.querySelector("img")?.getAttribute("src")).toBe("blob:picture");
+    expect((container.querySelector("video") as HTMLVideoElement).style.opacity).toBe("0");
+    rerender(<CtosScreen screen={live} frame={null} stream={null} />);
+    expect(screen.getByText(/Waiting for the picture/)).toBeTruthy();
+    expect(container.querySelector("video")).toBeNull();
+  });
 });

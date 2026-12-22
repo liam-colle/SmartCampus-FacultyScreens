@@ -390,6 +390,21 @@ describe("ctOS screens and restarts", () => {
     await until(() => a.controller.view().ctosScreen === null);
   });
 
+  it("passes on the first answer of a page to a WebRTC offer and drops the answers of any other open page", async () => {
+    const a = agent();
+    await until(() => a.controller.view().online);
+    gateway.send("ctos.screen.set", { screenId: "S1", tab: "Cast", kind: "live", lines: [], strokes: [] });
+    await until(() => a.controller.view().ctosScreen?.tab === "Cast");
+    a.controller.fromPage({ type: "rtc.answer", castId: "cast-1", sdp: "first" });
+    a.controller.fromPage({ type: "rtc.answer", castId: "cast-1", sdp: "second tab" });
+    a.controller.fromPage({ type: "rtc.failed", castId: "cast-1", reason: "late" });
+    a.controller.fromPage({ type: "rtc.answer", castId: "cast-2", sdp: "another cast" });
+    await until(() => gateway.received.filter((m) => m.type === "ctos.rtc.answer").length === 2);
+    await new Promise((resolve) => setTimeout(resolve, 100));
+    expect(gateway.received.filter((m) => m.type === "ctos.rtc.answer").map((m) => (m.payload as { sdp: string }).sdp)).toEqual(["first", "another cast"]);
+    expect(gateway.received.some((m) => m.type === "ctos.rtc.failed")).toBe(false);
+  });
+
   it("restarts its program when asked, and says no when the machine cannot be restarted", async () => {
     const a = agent();
     await until(() => a.controller.view().online);

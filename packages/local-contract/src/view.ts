@@ -153,7 +153,17 @@ export interface CtosStrokeView {
 export interface CtosScreenView {
   screenId: string;
   tab: string;
-  kind: "canvas" | "text" | "emergency";
+  kind: "canvas" | "text" | "emergency" | "image" | "video" | "live" | "navigation";
+  /** Who or what the screen shows, drawn in its upper left corner. */
+  header?: { name: string; info?: string; location?: string };
+  /** Fills the whole screen instead of the boxed panel. */
+  fullscreen?: boolean;
+  /** The picture or video, once its file is downloaded and verified. */
+  mediaUrl?: string;
+  /** The alarm the screen sounds for as long as it is open. */
+  alarm?: "notice" | "shutdown" | "lockdown";
+  /** How loud that alarm is, 0 to 100, as ctOS set it for this kind of device. */
+  alarmVolume?: number;
   title?: string;
   lines: string[];
   strokes: CtosStrokeView[];
@@ -202,14 +212,25 @@ export interface ViewState {
 
 /** Messages of the local socket, agent to page. The page sends nothing. */
 export type LiveMessage =
-  | { type: "state"; state: ViewState }
+  /** `build` names the agent that sent it; the page reloads when it changes, so a page left open never runs code older than its agent. */
+  | { type: "state"; state: ViewState; build?: string }
   /** A sound to play now (an InterCom broadcast or an emergency read-out), already downloaded and verified. */
   /** `urgent`: an emergency read-out, heard through the silence of an alarm while the alarm itself steps back. */
   | { type: "audio"; id: string; src: string; volume: number; urgent?: boolean }
   /** Someone speaking live (a microphone announcement). The voice is 16 kHz 16-bit mono PCM, `data` in base64, in order. */
   | { type: "live"; event: "start"; streamId: string; from: string }
   | { type: "live"; event: "chunk"; streamId: string; data: string }
-  | { type: "live"; event: "end"; streamId: string };
+  | { type: "live"; event: "end"; streamId: string }
+  /** The next picture of a live ctOS screen: a JPEG in base64. Never stored; a screen that misses one just waits for the next. */
+  | { type: "frame"; screenId: string; data: string }
+  /** WebRTC to a live ctOS screen, relayed from ctOS: an offer to answer, or the end of one. */
+  | { type: "rtc"; event: "offer"; castId: string; screenId: string; sdp: string }
+  | { type: "rtc"; event: "close"; castId: string };
+
+/** The only thing a page ever sends to the agent: its answer to an offer (or why it will not take part). Checked by the agent. */
+export type PageMessage =
+  | { type: "rtc.answer"; castId: string; sdp: string }
+  | { type: "rtc.failed"; castId: string; reason: string };
 
 export const emptyViewState = (): ViewState => ({
   phase: "starting",

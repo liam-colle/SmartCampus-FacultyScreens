@@ -198,6 +198,12 @@ describe("ctOS screens", () => {
     expect(applyCommand(s, msg("ctos.screen.clear", { screenId: "*" }), NOW).ctosScreen).toBeNull();
   });
 
+  it("hands the alarm of a screen to the display, and nothing when it has none", () => {
+    const loud = applyCommand(initialState(), screen("S1", { kind: "emergency", alarm: "lockdown" }), NOW);
+    expect(toViewState(loud, rt).ctosScreen?.alarm).toBe("lockdown");
+    expect(toViewState(applyCommand(initialState(), screen("S2"), NOW), rt).ctosScreen).not.toHaveProperty("alarm");
+  });
+
   it("the desired state decides, and an expired screen is dropped by the server's clock", () => {
     const open = applyCommand(initialState(), screen("S1", { expiresAt: NOW + 1000 }), NOW);
     expect(applyDesired(open, {}, NOW, NOW).ctosScreen).toBeNull();

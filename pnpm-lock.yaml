@@ -554,7 +554,7 @@ packages:
     version: 0.1.0
 
   '@smartcampus/protocol@file:vendor/smartcampus-protocol-0.1.0.tgz':
-    resolution: {integrity: sha512-pgkanYMKCjAbk39ylp+n/H3bcu7nvH812GOG1hc062kSNUr+ET6GKMMMKkMgeDx//NcKDxALMjkqGNyz2hwqBw==, tarball: file:vendor/smartcampus-protocol-0.1.0.tgz}
+    resolution: {integrity: sha512-zt78f3kMTARwMK/w0oybamPbMGrBJhXz+pg5MEJ4ORG/ZYx7M1QcELYBAXqM539J8+5Z+Vj1G2HWcqVNbwXB8w==, tarball: file:vendor/smartcampus-protocol-0.1.0.tgz}
     version: 0.1.0
 
   '@testing-library/dom@10.4.2':

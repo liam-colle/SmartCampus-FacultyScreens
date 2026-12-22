@@ -1,6 +1,7 @@
 import { VolumeX, WifiOff } from "lucide-react";
-import { useEffect, useRef, useSyncExternalStore } from "react";
-import { showsBoard, visibleEndNotice, type LiveMessage } from "@smartcampus/faculty-local";
+import { useEffect, useRef, useState, useSyncExternalStore } from "react";
+import { createRtcReceiver } from "./lib/rtcReceiver";
+import { showsBoard, visibleEndNotice, type LiveMessage, type PageMessage } from "@smartcampus/faculty-local";
 import { CtosScreen } from "./components/CtosScreen";
 import { EmergencyScreen } from "./components/Emergency";
 import { EndNotice } from "./components/EndNotice";
@@ -9,6 +10,7 @@ import { Enrolling } from "./components/Enrolling";
 import { Header } from "./components/Header";
 import { Scene } from "./components/Scene";
 import { alarmLevel, createAlarm } from "./lib/alarm";
+import { ctosAlarmFor } from "./lib/ctosAlarm";
 import { SilenceProvider } from "./lib/silence";
 import { onUrgentSound, playSound, silenceSounds, soundBlocked, subscribeBlocked } from "./lib/sounds";
 import { createLivePlayer } from "./lib/liveVoice";
@@ -54,14 +56,24 @@ function Screen() {
   };
   const livePlayer = useRef<ReturnType<typeof createLivePlayer> | undefined>(undefined);
   livePlayer.current ??= createLivePlayer((speaking) => duckFor("live", speaking));
-  const { state, connected } = useLive(
+  // The latest picture of a live ctOS screen. It is a data URL, so the browser keeps no file of it.
+  const [frame, setFrame] = useState<{ screenId: string; src: string } | null>(null);
+  // WebRTC to a live ctOS screen: the answer goes up through the same socket the page listens on.
+  const sendRef = useRef<(message: PageMessage) => void>(() => undefined);
+  const rtc = useRef<ReturnType<typeof createRtcReceiver> | undefined>(undefined);
+  const [video, setVideo] = useState<{ screenId: string; stream: MediaStream } | null>(null);
+  rtc.current ??= createRtcReceiver((message) => sendRef.current(message), setFrame, setVideo);
+  const { state, connected, send } = useLive(
     (message: Extract<LiveMessage, { type: "audio" }>) => playSound(message.src, message.volume, message.urgent === true),
     (message) => {
       if (message.event === "start") livePlayer.current!.start(message.streamId);
       else if (message.event === "chunk") livePlayer.current!.chunk(message.streamId, message.data);
       else livePlayer.current!.end(message.streamId);
     },
+    (message) => setFrame({ screenId: message.screenId, src: `data:image/jpeg;base64,${message.data}` }),
+    (message) => rtc.current!.handle(message),
   );
+  sendRef.current = send;
   const now = useNow(state.clockOffsetMs);
   const page = useRotation(state.config, state.scenes, now);
   // While an emergency or its end notice is on screen the theme is off, except what it says about alerts (fonts, frame, corners, dark backgrounds).
@@ -86,6 +98,19 @@ function Screen() {
     alarm.current.start(emergency.kind, alarmLevel(emergency, quiet));
     return () => alarm.current.stop();
   }, [alarmKey]);
+
+  // A screen of ctOS may sound an alarm of its own while it is open. An emergency of the campus above has the alarm and wins.
+  const ctosAlarm = state.ctosScreen?.alarm;
+  const ctosVolume = state.ctosScreen?.alarmVolume;
+  const ctosAlarmKey = !emergency && ctosAlarm ? `${state.ctosScreen!.screenId}:${ctosAlarm}:${ctosVolume ?? ""}` : "";
+  useEffect(() => {
+    if (!ctosAlarmKey) return;
+    const quiet = inWindow(state.audio.quietHours, new Date(Date.now() + state.clockOffsetMs));
+    const wanted = ctosAlarmFor(ctosAlarm, quiet, ctosVolume);
+    if (!wanted) return;
+    alarm.current.start(wanted.kind, wanted.level);
+    return () => alarm.current.stop();
+  }, [ctosAlarmKey]);
 
   if (state.phase === "enrolling" && state.enrollment) return <Enrolling enrollment={state.enrollment} />;
 
@@ -133,7 +158,7 @@ function Screen() {
       <>
         {screen}
         <FallbackBoundary key={state.ctosScreen.screenId} fallback={null}>
-          <CtosScreen screen={state.ctosScreen} />
+          <CtosScreen screen={state.ctosScreen} frame={frame?.screenId === state.ctosScreen.screenId ? frame.src : null} stream={video?.screenId === state.ctosScreen.screenId ? video.stream : null} />
         </FallbackBoundary>
       </>
     );

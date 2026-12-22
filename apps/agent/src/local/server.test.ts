@@ -4,6 +4,7 @@ import { join } from "node:path";
 import { emptyViewState, type LiveMessage } from "@smartcampus/faculty-local";
 import { afterEach, describe, expect, it } from "vitest";
 import { WebSocket } from "ws";
+import type { PageMessage } from "@smartcampus/faculty-local";
 import { originAllowed, startLocalServer, type LocalServer } from "./server.js";
 
 let local: LocalServer | null = null;
@@ -12,7 +13,7 @@ afterEach(async () => {
   local = null;
 });
 
-async function start(extra: { dist?: string | null } = {}) {
+async function start(extra: { dist?: string | null; onPage?: (message: PageMessage) => void } = {}) {
   const dir = mkdtempSync(join(tmpdir(), "local-"));
   mkdirSync(join(dir, "assets"));
   mkdirSync(join(dir, "audio"));
@@ -20,7 +21,7 @@ async function start(extra: { dist?: string | null } = {}) {
   writeFileSync(join(dir, "audio", "S1.wav"), "wav-bytes");
   writeFileSync(join(dir, "secret.txt"), "not served");
   const state = { ...emptyViewState(), phase: "running" as const, online: true, config: { ...emptyViewState().config, service: "pedagogical" as const } };
-  local = await startLocalServer({ port: 0, bind: "127.0.0.1", distDir: extra.dist ?? null, assetsDir: join(dir, "assets"), soundsDir: join(dir, "audio"), view: () => state });
+  local = await startLocalServer({ port: 0, bind: "127.0.0.1", distDir: extra.dist ?? null, assetsDir: join(dir, "assets"), soundsDir: join(dir, "audio"), view: () => state, ...(extra.onPage ? { onPage: extra.onPage } : {}) });
   const port = (local.server.address() as import("node:net").AddressInfo).port;
   return { port, dir, base: `http://127.0.0.1:${port}` };
 }
@@ -45,6 +46,23 @@ describe("local display server", () => {
     local!.broadcast({ type: "audio", id: "n1", src: "/audio/S1.wav", volume: 50 });
     await until(() => got.length === 2);
     expect(got[1]).toEqual({ type: "audio", id: "n1", src: "/audio/S1.wav", volume: 50 });
+    ws.close();
+  });
+
+  it("hears the answer of a page to a WebRTC offer, a few kilobytes of SDP, and ignores anything else it sends", async () => {
+    const heard: unknown[] = [];
+    const { port } = await start({ onPage: (message) => heard.push(message) });
+    const ws = new WebSocket(`ws://127.0.0.1:${port}/live`, { origin: `http://localhost:${port}` });
+    await new Promise((resolve) => ws.on("open", resolve));
+    const sdp = "v=0\r\n" + "a=candidate:1 1 udp 2113937151 abc.local 50000 typ host\r\n".repeat(120);
+    expect(sdp.length).toBeGreaterThan(5000);
+    ws.send(JSON.stringify({ type: "rtc.answer", castId: "cast-1", sdp }));
+    ws.send(JSON.stringify({ type: "audio", id: "x" }));
+    ws.send("not json");
+    await until(() => heard.length === 1);
+    expect(heard[0]).toEqual({ type: "rtc.answer", castId: "cast-1", sdp });
+    // the socket is still open after all that
+    expect(ws.readyState).toBe(WebSocket.OPEN);
     ws.close();
   });
 
@@ -87,7 +105,7 @@ describe("local display server", () => {
     expect(csp).toContain("default-src 'self'");
     expect(csp).toContain("frame-src http: https:");
     expect(csp).toContain("media-src 'self' blob: http: https:");
-    expect(csp).toContain("img-src 'self' data: http: https:");
+    expect(csp).toContain("img-src 'self' data: blob: http: https:");
     expect(csp).toMatch(/script-src|default-src 'self'/);
     expect(csp).toContain("frame-ancestors 'none'");
     expect(csp).not.toContain("script-src 'unsafe");
