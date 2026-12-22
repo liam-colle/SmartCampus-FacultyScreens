@@ -1039,19 +1039,34 @@ td.room-for {
 }
 
 /* ---- A screen of ctOS over the board ---------------------------------------------------------------------------------- */
+/*
+ * The screens of ctOS look like the screens of the robot (the Buddy): near black, thin lines of one accent colour, a faint grid
+ * with scan lines, a red glow along the top and the bottom, a ruler down both sides and a bracket in each corner. They are
+ * drawn once and do not move. The accent is the red of an emergency, or the blue of ctOS for a page that is not one.
+ */
 .ctos-overlay {
+  --hud: #7f9bff;
+  --hud-rgb: 127 155 255;
+  --hud-ink: #0a0f1c;
   position: fixed;
   inset: 0;
   z-index: 40;
   background: rgb(4 7 14 / 0.55);
   backdrop-filter: blur(3px);
   color: #e8ecf6;
+  font-family: ui-monospace, "SFMono-Regular", Menlo, Consolas, monospace;
+}
+.ctos-emergency {
+  --hud: #ff2d3f;
+  --hud-rgb: 255 45 63;
+  --hud-ink: #0c0509;
 }
 /* A fifth of the screen on every side, so the board stays recognisable around it. */
 .ctos-frame {
   position: absolute;
   inset: 22%;
 }
+/* The name of the tab and the logo, with a line under them, outside the box at the top right. */
 .ctos-tab {
   position: absolute;
   right: 0;
@@ -1059,8 +1074,8 @@ td.room-for {
   display: flex;
   align-items: center;
   gap: 1.2rem;
-  padding: 0.5rem 1.2rem;
-  border-radius: 0.4rem;
+  padding: 0.5rem 0.2rem 0.6rem 1.2rem;
+  border-bottom: 0.15rem solid var(--hud);
   /* Dark behind it, so the name is readable over whatever the board shows. */
   background: rgb(6 10 20 / 0.88);
   color: #fff;
@@ -1068,27 +1083,60 @@ td.room-for {
 .ctos-tab-name {
   font-size: 1.7rem;
   font-weight: 700;
-  letter-spacing: 0.14em;
+  letter-spacing: 0.18em;
   text-transform: uppercase;
-  text-shadow: 0 0 0.6rem rgb(0 0 0 / 0.7);
+  color: var(--hud);
 }
 .ctos-mark {
   height: 3.2rem;
   width: auto;
-  filter: drop-shadow(0 0 0.5rem rgb(0 0 0 / 0.6));
+  color: var(--hud);
 }
 .ctos-panel {
   position: absolute;
   inset: 0;
   overflow: hidden;
-  border: 0.15rem solid #7f9bff;
-  border-radius: 0.4rem;
-  background: #0a0f1c;
-  box-shadow: 0 0 3rem rgb(0 0 0 / 0.6), inset 0 0 4rem rgb(127 155 255 / 0.08);
-  /* The same faint grid as the screens of the robots. */
-  background-image: linear-gradient(rgb(127 155 255 / 0.07) 1px, transparent 1px), linear-gradient(90deg, rgb(127 155 255 / 0.07) 1px, transparent 1px);
-  background-size: 3rem 3rem;
+  background-color: var(--hud-ink);
+  box-shadow: 0 0 3rem rgb(0 0 0 / 0.6), 0 0 2.5rem rgb(var(--hud-rgb) / 0.25), inset 0 0 5rem rgb(var(--hud-rgb) / 0.1);
+  background-image:
+    /* the glow along the top and the bottom edge */
+    linear-gradient(rgb(var(--hud-rgb) / 0.33), transparent 3.5rem),
+    linear-gradient(to top, rgb(var(--hud-rgb) / 0.33), transparent 3.5rem),
+    /* scan lines */
+    repeating-linear-gradient(transparent 0 2px, rgb(0 0 0 / 0.08) 2px 3px),
+    /* the grid */
+    linear-gradient(rgb(var(--hud-rgb) / 0.08) 1px, transparent 1px),
+    linear-gradient(90deg, rgb(var(--hud-rgb) / 0.08) 1px, transparent 1px);
+  background-size: auto, auto, auto, 3rem 3rem, 3rem 3rem;
 }
+/* A thin frame inside the brackets, and a ruler down both sides. */
+.ctos-panel::before {
+  content: "";
+  position: absolute;
+  inset: 0.45rem;
+  border: 1px solid rgb(var(--hud-rgb) / 0.3);
+  pointer-events: none;
+}
+.ctos-panel::after {
+  content: "";
+  position: absolute;
+  inset: 3rem 0;
+  pointer-events: none;
+  background:
+    repeating-linear-gradient(transparent 0 0.7rem, rgb(var(--hud-rgb) / 0.6) 0.7rem calc(0.7rem + 1px)) left / 0.5rem 100% no-repeat,
+    repeating-linear-gradient(transparent 0 0.7rem, rgb(var(--hud-rgb) / 0.6) 0.7rem calc(0.7rem + 1px)) right / 0.5rem 100% no-repeat;
+}
+.ctos-bracket {
+  position: absolute;
+  width: 2.2rem;
+  height: 2.2rem;
+  border: 0 solid var(--hud);
+  pointer-events: none;
+}
+.ctos-bracket.tl { top: 0.7rem; left: 0.7rem; border-top-width: 0.22rem; border-left-width: 0.22rem; }
+.ctos-bracket.tr { top: 0.7rem; right: 0.7rem; border-top-width: 0.22rem; border-right-width: 0.22rem; }
+.ctos-bracket.bl { bottom: 0.7rem; left: 0.7rem; border-bottom-width: 0.22rem; border-left-width: 0.22rem; }
+.ctos-bracket.br { bottom: 0.7rem; right: 0.7rem; border-bottom-width: 0.22rem; border-right-width: 0.22rem; }
 .ctos-canvas {
   position: absolute;
   inset: 0;
@@ -1097,29 +1145,28 @@ td.room-for {
 }
 .ctos-text {
   position: relative;
-  padding: 2rem 2.4rem;
+  padding: 2.6rem 3rem;
 }
 .ctos-text h2 {
   margin: 0 0 1rem;
   font-size: 3rem;
-  letter-spacing: 0.08em;
+  font-weight: 700;
+  letter-spacing: 0.18em;
+  color: #fff;
 }
 .ctos-text p {
   margin: 0.4rem 0;
   font-size: 1.9rem;
+  font-weight: 700;
+  letter-spacing: 0.08em;
   line-height: 1.35;
   color: #c4cde4;
 }
-/* An emergency of ctOS is red, and its words are centred and large. */
-.ctos-emergency .ctos-panel {
-  border-color: #ff2d3f;
-  background-color: #0c0509;
-  background-image: linear-gradient(rgb(255 45 63 / 0.08) 1px, transparent 1px), linear-gradient(90deg, rgb(255 45 63 / 0.08) 1px, transparent 1px);
-  box-shadow: 0 0 3rem rgb(255 45 63 / 0.35), inset 0 0 5rem rgb(255 45 63 / 0.12);
-}
+/* An emergency: the words are centred, the title is large, and the first line sits between red chevrons. */
 .ctos-emergency .ctos-text {
   display: flex;
   height: 100%;
+  box-sizing: border-box;
   flex-direction: column;
   align-items: center;
   justify-content: center;
@@ -1127,14 +1174,84 @@ td.room-for {
 }
 .ctos-emergency .ctos-text h2 {
   font-size: 4.4rem;
-  color: #fff;
 }
 .ctos-emergency .ctos-text p {
-  color: #ffb3bb;
+  color: #fff;
 }
-.ctos-emergency .ctos-tab-name {
-  color: #ff2d3f;
+.ctos-title {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 1.6rem;
 }
-.ctos-emergency .ctos-mark {
-  color: #ff2d3f;
+.ctos-title h2 {
+  margin: 0;
 }
+.ctos-icon {
+  height: 4.6rem;
+  width: 4.6rem;
+  color: var(--hud);
+}
+/* The first line of an emergency: a faint red box with a red outline, between two red slashes. */
+.ctos-emergency .ctos-text .ctos-tag {
+  display: inline-flex;
+  align-items: center;
+  gap: 1rem;
+  margin-top: 1.4rem;
+  padding: 0.5rem 1.6rem;
+  border: 0.15rem solid var(--hud);
+  background: rgb(var(--hud-rgb) / 0.2);
+  font-size: 1.9rem;
+  color: #fff;
+}
+.ctos-tag b {
+  color: var(--hud);
+}
+.ctos-emergency .ctos-text p:not(:first-of-type) {
+  font-size: 1.5rem;
+  color: #c9a3a9;
+}
+
+/* Pictures, videos and live sources fill the panel; the header sits over them in the upper left. */
+.ctos-media { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; background: #000; }
+.ctos-wait { position: absolute; inset: 0; display: grid; place-items: center; color: #7e8a93; letter-spacing: 0.2em; text-transform: uppercase; font-size: 0.9rem; }
+.ctos-header { position: absolute; top: 14px; left: 18px; z-index: 2; display: flex; flex-direction: column; gap: 2px; padding: 8px 12px; max-width: 60%; background: rgba(5, 8, 10, 0.78); border-left: 3px solid #e63946; }
+.ctos-header b { font-size: 1.05rem; letter-spacing: 0.08em; text-transform: uppercase; color: #fff; }
+.ctos-header span { font-size: 0.8rem; color: #aeb8bf; }
+.ctos-header .ctos-where { color: #7fd1ff; }
+
+/* A navigation note: the plan fills the panel and the steps sit in a box at the bottom left, so they never cover the route. */
+.ctos-navigation .ctos-text,
+.ctos-image .ctos-text,
+.ctos-video .ctos-text,
+.ctos-live .ctos-text {
+  position: absolute;
+  left: 18px;
+  bottom: 18px;
+  max-width: 46%;
+  padding: 0.9rem 1.3rem;
+  background: rgba(5, 8, 10, 0.82);
+  border-left: 3px solid var(--hud);
+}
+.ctos-navigation .ctos-text h2,
+.ctos-image .ctos-text h2,
+.ctos-video .ctos-text h2,
+.ctos-live .ctos-text h2 {
+  margin: 0 0 0.4rem;
+  font-size: 1.5rem;
+  letter-spacing: 0.1em;
+}
+.ctos-navigation .ctos-text p,
+.ctos-image .ctos-text p,
+.ctos-video .ctos-text p,
+.ctos-live .ctos-text p {
+  margin: 0.2rem 0;
+  font-size: 1rem;
+  letter-spacing: 0.04em;
+}
+
+/* Fullscreen: the panel takes the whole screen and the tab moves inside it, at the top right, over the picture. */
+.ctos-full { background: #000; backdrop-filter: none; }
+.ctos-full .ctos-frame { inset: 0; }
+.ctos-full .ctos-tab { bottom: auto; top: 0; z-index: 3; }
+.ctos-full .ctos-panel { box-shadow: none; }

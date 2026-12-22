@@ -76,6 +76,7 @@ async function main() {
     soundsDir: join(config.dataDir, "audio"),
     view: () => controller.view(),
     allowedOrigins: config.displayAllowedOrigins,
+    onPage: (message) => controller.fromPage(message),
   });
 
   const stop = new AbortController();

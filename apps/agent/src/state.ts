@@ -202,7 +202,8 @@ export const fontsOfTheme = (theme: ThemeSpec | null): AssetRef[] => Object.valu
 /** Every file the state needs on disk: the carousel's media, the logo and the theme's fonts. Anything else can be deleted. */
 export function neededAssets(state: AgentState): AssetRef[] {
   const refs = [...assetsOfScenes(state.carousel.scenes), ...fontsOfTheme(state.theme)];
-  return state.config.site.logo ? [...refs, state.config.site.logo] : refs;
+  const withMedia = state.ctosScreen?.media ? [...refs, state.ctosScreen.media] : refs;
+  return state.config.site.logo ? [...withMedia, state.config.site.logo] : withMedia;
 }
 
 /** The theme as the page gets it (`fonts` may be missing in a state saved before themes had fonts). A font whose file is not verified yet is left out: the page keeps its own font until it is. */
@@ -293,6 +294,11 @@ export function toViewState(state: AgentState, rt: Runtime): ViewState {
           screenId: state.ctosScreen.screenId,
           tab: state.ctosScreen.tab,
           kind: state.ctosScreen.kind,
+          ...(state.ctosScreen.header && { header: state.ctosScreen.header }),
+          ...(state.ctosScreen.fullscreen && { fullscreen: true }),
+          ...(state.ctosScreen.media && rt.has(state.ctosScreen.media) && { mediaUrl: rt.urlOf(state.ctosScreen.media) }),
+          ...(state.ctosScreen.alarm && { alarm: state.ctosScreen.alarm }),
+          ...(state.ctosScreen.alarmVolume !== undefined && { alarmVolume: state.ctosScreen.alarmVolume }),
           ...(state.ctosScreen.title && { title: state.ctosScreen.title }),
           lines: state.ctosScreen.lines,
           strokes: state.ctosScreen.strokes,

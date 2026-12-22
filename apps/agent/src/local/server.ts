@@ -4,7 +4,7 @@ import type { AddressInfo } from "node:net";
 import { join, resolve } from "node:path";
 import express from "express";
 import { WebSocketServer, type WebSocket } from "ws";
-import type { LiveMessage, ViewState } from "@smartcampus/faculty-local";
+import type { LiveMessage, PageMessage, ViewState } from "@smartcampus/faculty-local";
 import { log } from "../log.js";
 
 export interface LocalServerOptions {
@@ -18,6 +18,8 @@ export interface LocalServerOptions {
   view: () => ViewState;
   /** Extra origins allowed to open the socket (the Vite dev server). */
   allowedOrigins?: string[];
+  /** The page answered a WebRTC offer. */
+  onPage?: (message: PageMessage) => void;
 }
 
 /** The page is the only legitimate client: its origin is this machine. A web page the browser happens to open is not. */
@@ -57,7 +59,8 @@ export function startLocalServer(opts: LocalServerOptions): Promise<LocalServer>
       "Content-Security-Policy",
       [
         "default-src 'self'",
-        "img-src 'self' data: http: https:",
+        // blob: is the pictures of a live ctOS screen, which arrive over WebRTC and are shown from memory.
+        "img-src 'self' data: blob: http: https:",
         "media-src 'self' blob: http: https:",
         "style-src 'self' 'unsafe-inline'",
         "font-src 'self'",
@@ -93,7 +96,8 @@ export function startLocalServer(opts: LocalServerOptions): Promise<LocalServer>
   }
 
   const server = createServer(app);
-  const wss = new WebSocketServer({ noServer: true, maxPayload: 1024 });
+  // The page sends only its answer to a WebRTC offer, a few kilobytes of SDP; anything bigger than that is cut off at once.
+  const wss = new WebSocketServer({ noServer: true, maxPayload: PAGE_MAX_BYTES });
   const pages = new Set<WebSocket>();
 
   server.on("upgrade", (req, socket, head) => {
@@ -103,11 +107,19 @@ export function startLocalServer(opts: LocalServerOptions): Promise<LocalServer>
     }
     wss.handleUpgrade(req, socket, head, (ws) => {
       pages.add(ws);
-      ws.on("close", () => pages.delete(ws));
+      log("info", "page connected", { pages: pages.size });
+      ws.on("close", () => {
+        pages.delete(ws);
+        log("info", "page disconnected", { pages: pages.size });
+      });
       ws.on("error", () => pages.delete(ws));
-      // The page sends nothing: anything it does send is ignored.
-      ws.on("message", () => undefined);
-      ws.send(JSON.stringify({ type: "state", state: opts.view() } satisfies LiveMessage));
+      // The page only answers a WebRTC offer; anything else it sends is ignored, and so is anything that is not well formed.
+      ws.on("message", (raw) => {
+        const message = parsePageMessage(raw.toString());
+        log("info", "page message", { type: message?.type ?? "ignored" });
+        if (message) opts.onPage?.(message);
+      });
+      ws.send(JSON.stringify({ type: "state", state: opts.view(), build: BUILD } satisfies LiveMessage));
     });
   });
 
@@ -119,7 +131,7 @@ export function startLocalServer(opts: LocalServerOptions): Promise<LocalServer>
       resolveStart({
         server,
         broadcast(message) {
-          const text = JSON.stringify(message);
+          const text = JSON.stringify(message.type === "state" ? { ...message, build: BUILD } : message);
           for (const ws of pages) if (ws.readyState === ws.OPEN) ws.send(text);
         },
         close: () =>
@@ -131,4 +143,26 @@ export function startLocalServer(opts: LocalServerOptions): Promise<LocalServer>
       });
     });
   });
+}
+
+/** Names this run of the agent. A new container, and so new page code, has another one. */
+/** What the page may send in one message: an SDP answer (parsePageMessage allows up to 16,000 characters of it) with its envelope. */
+const PAGE_MAX_BYTES = 20_000;
+
+const BUILD = String(Date.now());
+
+const idOk = (value: unknown): value is string => typeof value === "string" && value.length > 0 && value.length <= 64;
+
+/** What the page may say to the agent: strict, bounded, nothing else. */
+export function parsePageMessage(text: string): PageMessage | null {
+  if (text.length > 20_000) return null;
+  let value: Record<string, unknown>;
+  try {
+    value = JSON.parse(text) as Record<string, unknown>;
+  } catch {
+    return null;
+  }
+  if (value.type === "rtc.answer" && idOk(value.castId) && typeof value.sdp === "string" && value.sdp.length > 0 && value.sdp.length <= 16_000) return { type: "rtc.answer", castId: value.castId, sdp: value.sdp };
+  if (value.type === "rtc.failed" && idOk(value.castId) && typeof value.reason === "string") return { type: "rtc.failed", castId: value.castId, reason: value.reason.slice(0, 200) };
+  return null;
 }

@@ -1,4 +1,4 @@
 Vendored from SmartCampus-CentralServer
-commit: a0bdbea (with uncommitted changes)
+commit: 9d87fad (with uncommitted changes)
 b0e3536d196743dd7e996de359ddc5d029cfb90097d056a838f410b7cfddfdfc  smartcampus-handshake-0.1.0.tgz
-643f2911911c553753dfb02e8aa14c2277b93d41abe551849d96e1b7ec45523b  smartcampus-protocol-0.1.0.tgz
+9d97c6cf0588782435c2ffbde7d1eb0efc8f8e74d309a2049cffc5405b79ab32  smartcampus-protocol-0.1.0.tgz

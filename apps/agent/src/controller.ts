@@ -1,6 +1,6 @@
-import { isCommandType, ulid, type ServerMessage, type WireScene } from "@smartcampus/protocol";
+import { isCommandType, ulid, type AssetRef, type ServerMessage, type WireScene } from "@smartcampus/protocol";
 import { ackPayload, nackPayload, statePayload } from "./reply.js";
-import type { EnrollmentStatus, LiveMessage, ViewState } from "@smartcampus/faculty-local";
+import type { EnrollmentStatus, LiveMessage, PageMessage, ViewState } from "@smartcampus/faculty-local";
 import { visibleEndNotice } from "@smartcampus/faculty-local";
 import type { AssetCache } from "./assets/cache.js";
 import type { LinkEvent, MessageSink } from "./link/deviceLink.js";
@@ -140,6 +140,19 @@ export class Controller {
     // A live announcement goes straight to the page: never stored, never acknowledged, and one that is missed is simply missed.
     if (message.type === "live.start") return this.deps.publish({ type: "live", event: "start", streamId: message.payload.streamId, from: message.payload.from });
     if (message.type === "live.chunk") return this.deps.publish({ type: "live", event: "chunk", streamId: message.payload.streamId, data: message.payload.data });
+    // A picture of a live ctOS screen: forwarded as it is, and only while that screen is the one that is open.
+    if (message.type === "ctos.screen.frame") {
+      if (this.state.ctosScreen?.screenId === message.payload.screenId) this.deps.publish({ type: "frame", screenId: message.payload.screenId, data: message.payload.data });
+      return;
+    }
+    // WebRTC to a live ctOS screen: the page does the work, the agent only relays the offer down and the answer up.
+    if (message.type === "ctos.rtc.offer") {
+      log("info", "webrtc offer", { castId: message.payload.castId, screenOpen: this.state.ctosScreen?.screenId === message.payload.screenId });
+      if (this.state.ctosScreen?.screenId === message.payload.screenId) this.deps.publish({ type: "rtc", event: "offer", ...message.payload });
+      else this.sink?.send("ctos.rtc.failed", { castId: message.payload.castId, reason: "that screen is not open here" });
+      return;
+    }
+    if (message.type === "ctos.rtc.close") return this.deps.publish({ type: "rtc", event: "close", castId: message.payload.castId });
     if (message.type === "live.end") return this.deps.publish({ type: "live", event: "end", streamId: message.payload.streamId });
     // Answers to device messages: this device sends none of those, so nothing to do.
     if (!isCommandType(message.type)) return;
@@ -167,6 +180,10 @@ export class Controller {
       case "faculty.config.set":
         this.change(applyCommand(this.state, message, this.clock()));
         void this.ensureLogo();
+        break;
+      case "ctos.screen.set":
+        this.change(applyCommand(this.state, message, this.clock()));
+        void this.ensureScreenMedia(message.payload.media);
         break;
       default:
         // Everything else either changes the state at once or is meant for another kind of device (room status, door
@@ -268,6 +285,34 @@ export class Controller {
       } catch (err) {
         log("warn", "theme font not available", { error: errorMessage(err) });
       }
+    }
+  }
+
+  /**
+   * What the page says: its answer to a WebRTC offer, which goes up to the server and on to ctOS.
+   * Every open page gets the offer, so a second tab answers too; ctOS can apply only one answer per cast
+   * (a second one fails the whole link), so the first answer wins and later messages for that cast are dropped.
+   */
+  fromPage(message: PageMessage): void {
+    if (this.answered.has(message.castId)) return;
+    if (message.type === "rtc.answer") {
+      this.answered.add(message.castId);
+      // Keep the memory bounded: casts are short-lived, so only the latest few matter.
+      if (this.answered.size > 50) this.answered.delete(this.answered.values().next().value as string);
+      this.sink?.send("ctos.rtc.answer", { castId: message.castId, sdp: message.sdp });
+    } else this.sink?.send("ctos.rtc.failed", { castId: message.castId, reason: message.reason });
+  }
+
+  private readonly answered = new Set<string>();
+
+  /** The file of a picture or video screen. The page shows the screen at once and the file as soon as it is verified. */
+  private async ensureScreenMedia(media: AssetRef | undefined): Promise<void> {
+    if (!media) return;
+    try {
+      await this.deps.assets.ensure(media, new AbortController().signal);
+      this.emit();
+    } catch (err) {
+      log("warn", "screen media not available", { error: errorMessage(err) });
     }
   }
 
