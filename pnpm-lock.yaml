@@ -550,11 +550,11 @@ packages:
     os: [win32]
 
   '@smartcampus/handshake@file:vendor/smartcampus-handshake-0.1.0.tgz':
-    resolution: {integrity: sha512-WBWx8j4T1dM6AedEs3Glp5hiI3on5GkB3l6B24Y4xAVHASPYavm9+0kGYrX/0ozV8mRBJMKll8ZyyeGXrZzhyw==, tarball: file:vendor/smartcampus-handshake-0.1.0.tgz}
+    resolution: {integrity: sha512-zERxgEZI4zEz45ra4KZMaL0eBHHzxiWSbHXLzqra6jsgC0v/la9sd5NMUAxxZr12pE8baX6vTnYo6Lh5tcqpTw==, tarball: file:vendor/smartcampus-handshake-0.1.0.tgz}
     version: 0.1.0
 
   '@smartcampus/protocol@file:vendor/smartcampus-protocol-0.1.0.tgz':
-    resolution: {integrity: sha512-oMkoCHKfni2JRFrluLfTly/4BKXObeiuy0dd0OpI6vCIeRiExGDcBaV6KI718iBq7ZZguvusj9q7+xxLaMKmeA==, tarball: file:vendor/smartcampus-protocol-0.1.0.tgz}
+    resolution: {integrity: sha512-pgkanYMKCjAbk39ylp+n/H3bcu7nvH812GOG1hc062kSNUr+ET6GKMMMKkMgeDx//NcKDxALMjkqGNyz2hwqBw==, tarball: file:vendor/smartcampus-protocol-0.1.0.tgz}
     version: 0.1.0
 
   '@testing-library/dom@10.4.2':

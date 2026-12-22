@@ -3,6 +3,7 @@ import { cleanup, render, screen, within } from "@testing-library/react";
 import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 import { emptyViewState, type SceneView, type TileView, type ViewState } from "@smartcampus/faculty-local";
 import { NewsTile, ReservationsTile } from "./Board";
+import { CtosScreen } from "./CtosScreen";
 import { EmergencyScreen } from "./Emergency";
 import { EndNotice } from "./EndNotice";
 import { Enrolling } from "./Enrolling";
@@ -311,5 +312,28 @@ describe("while an alarm sounds", () => {
     expect(rendered("youtube", { video: "dQw4w9WgXcQ", muted: false }).container.querySelector("iframe")).toBeNull();
     cleanup();
     expect(rendered("web", { url: "https://example.org/" }).container.querySelector("iframe")).toBeNull();
+  });
+});
+
+describe("CtosScreen", () => {
+  const base = { screenId: "S1", tab: "Notes", kind: "canvas" as const, lines: [], strokes: [] };
+
+  it("names the tab next to the ctOS logo and draws what the AI drew", () => {
+    const { container } = render(<CtosScreen screen={{ ...base, strokes: [{ color: "#ff2d3f", width: 4, points: [[0.1, 0.2], [0.5, 0.6]] }] }} />);
+    expect(screen.getByRole("dialog", { name: "Notes" })).toBeTruthy();
+    expect(screen.getByText("Notes")).toBeTruthy();
+    expect(container.querySelector('svg[aria-label="ctOS"]')).toBeTruthy();
+    const line = container.querySelector("polyline");
+    expect(line?.getAttribute("points")).toBe("100.0,200.0 500.0,600.0");
+    expect(line?.getAttribute("stroke")).toBe("#ff2d3f");
+  });
+
+  it("shows the words of a text or an emergency screen, and none of the canvas text when it has none", () => {
+    const { container, rerender } = render(<CtosScreen screen={base} />);
+    expect(container.querySelector(".ctos-text")).toBeNull();
+    rerender(<CtosScreen screen={{ ...base, kind: "emergency", tab: "ctOS EMERGENCY", title: "LOCKDOWN", lines: ["ACTIVITY INTERRUPTED"] }} />);
+    expect(screen.getByRole("heading", { name: "LOCKDOWN" })).toBeTruthy();
+    expect(screen.getByText("ACTIVITY INTERRUPTED")).toBeTruthy();
+    expect(container.querySelector(".ctos-emergency")).toBeTruthy();
   });
 });

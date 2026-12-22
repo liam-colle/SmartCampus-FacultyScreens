@@ -26,6 +26,9 @@ const schema = z.object({
     .transform((v) => v.split(",").map((o) => o.trim()).filter(Boolean)),
   REQUEST_TIMEOUT_MS: z.coerce.number().int().positive().default(10_000),
   ASSET_TIMEOUT_MS: z.coerce.number().int().positive().default(300_000),
+  // What restarts the machine when ctOS or the console asks for it, for example "systemctl reboot". Run without a shell. Unset: the
+  // screen restarts its own program only, and refuses a request for the machine.
+  REBOOT_COMMAND: z.string().trim().min(1).max(200).optional(),
   LOG_LEVEL: z.enum(["debug", "info", "warn", "error"]).default("info"),
 });
 
@@ -43,6 +46,7 @@ export interface Config {
   displayAllowedOrigins: string[];
   requestTimeoutMs: number;
   assetTimeoutMs: number;
+  rebootCommand: string[] | null;
   logLevel: "debug" | "info" | "warn" | "error";
 }
 
@@ -84,6 +88,7 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
     displayAllowedOrigins: c.DISPLAY_ALLOWED_ORIGINS,
     requestTimeoutMs: c.REQUEST_TIMEOUT_MS,
     assetTimeoutMs: c.ASSET_TIMEOUT_MS,
+    rebootCommand: c.REBOOT_COMMAND ? c.REBOOT_COMMAND.split(/\s+/) : null,
     logLevel: c.LOG_LEVEL,
   };
 }

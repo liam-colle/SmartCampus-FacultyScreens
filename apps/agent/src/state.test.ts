@@ -182,3 +182,32 @@ describe("themes", () => {
     expect(reviveState({ theme: "nope" }).theme).toBeNull();
   });
 });
+
+describe("ctOS screens", () => {
+  const screen = (screenId = "S1", extra: object = {}) => msg("ctos.screen.set", { screenId, tab: "Notes", kind: "canvas", lines: [], strokes: [], ...extra });
+  const stroke = { color: "#ffffff", width: 4, points: [[0.1, 0.2]] as Array<[number, number]> };
+
+  it("opens, takes strokes only for the open screen, and closes by id or by the star", () => {
+    let s = applyCommand(initialState(), screen("S1"), NOW);
+    s = applyCommand(s, msg("ctos.screen.draw", { screenId: "S1", strokes: [stroke], clear: false }), NOW);
+    expect(s.ctosScreen?.strokes).toHaveLength(1);
+    expect(applyCommand(s, msg("ctos.screen.draw", { screenId: "OTHER", strokes: [stroke], clear: false }), NOW)).toBe(s);
+    expect(applyCommand(s, msg("ctos.screen.draw", { screenId: "S1", strokes: [stroke], clear: true }), NOW).ctosScreen?.strokes).toHaveLength(1);
+    expect(applyCommand(s, msg("ctos.screen.clear", { screenId: "OTHER" }), NOW)).toBe(s);
+    expect(applyCommand(s, msg("ctos.screen.clear", { screenId: "S1" }), NOW).ctosScreen).toBeNull();
+    expect(applyCommand(s, msg("ctos.screen.clear", { screenId: "*" }), NOW).ctosScreen).toBeNull();
+  });
+
+  it("the desired state decides, and an expired screen is dropped by the server's clock", () => {
+    const open = applyCommand(initialState(), screen("S1", { expiresAt: NOW + 1000 }), NOW);
+    expect(applyDesired(open, {}, NOW, NOW).ctosScreen).toBeNull();
+    expect(prune(open, NOW).ctosScreen).not.toBeNull();
+    expect(prune(open, NOW + 2000).ctosScreen).toBeNull();
+  });
+
+  it("is in the view the page gets, and survives a restart of the agent", () => {
+    const open = applyCommand(initialState(), screen("S1", { title: "Hello", lines: ["a"] }), NOW);
+    expect(toViewState(open, rt).ctosScreen).toMatchObject({ screenId: "S1", tab: "Notes", title: "Hello", lines: ["a"] });
+    expect(reviveState(JSON.parse(JSON.stringify(open))).ctosScreen?.screenId).toBe("S1");
+  });
+});
