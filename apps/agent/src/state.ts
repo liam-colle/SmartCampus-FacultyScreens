@@ -1,6 +1,8 @@
 import {
   announceShow,
   audioSettingsSet,
+  CTOS_SCREEN_LIMITS,
+  ctosScreenSet,
   EMERGENCY_CATALOGUE,
   emergencySet,
   facultyConfig,
@@ -18,6 +20,7 @@ import type { ConfigView, EmergencyView, SceneView, ViewState } from "@smartcamp
 type Faculty = PayloadOf<"faculty.content.set">;
 type Announce = PayloadOf<"announce.show">;
 type Emergency = PayloadOf<"emergency.set">;
+type CtosScreen = PayloadOf<"ctos.screen.set">;
 type AudioSettings = PayloadOf<"audio.settings.set">;
 
 /** How long the end-of-emergency notice stays when the server does not say. */
@@ -37,6 +40,8 @@ export interface AgentState {
   announcements: Record<string, Announce>;
   emergency: Emergency | null;
   endNotice: { emergencyId: string; message: string; shownAt: number; durationMs: number } | null;
+  /** The ctOS screen that is open, with what was drawn on it so far. */
+  ctosScreen: CtosScreen | null;
   audio: AudioSettings;
   clockOffsetMs: number;
 }
@@ -49,6 +54,7 @@ export const initialState = (): AgentState => ({
   announcements: {},
   emergency: null,
   endNotice: null,
+  ctosScreen: null,
   audio: audioSettingsSet.shape.payload.parse({ volume: 80, quietHours: {} }),
   clockOffsetMs: 0,
 });
@@ -61,6 +67,7 @@ export function reviveState(raw: unknown): AgentState {
   const config = facultyConfig.safeParse(r.config);
   const audio = audioSettingsSet.shape.payload.safeParse(r.audio);
   const emergency = emergencySet.shape.payload.safeParse(r.emergency);
+  const ctosScreen = ctosScreenSet.shape.payload.safeParse(r.ctosScreen);
   const carousel = r.carousel as AgentState["carousel"] | undefined;
   // Checked again on the way back from disk: a file that was edited by hand must not put unchecked CSS on a wall.
   const theme = themeSet.shape.payload.safeParse({ theme: r.theme ?? null });
@@ -69,6 +76,7 @@ export function reviveState(raw: unknown): AgentState {
     ...(config.success && { config: config.data }),
     ...(audio.success && { audio: audio.data }),
     emergency: emergency.success ? emergency.data : null,
+    ctosScreen: ctosScreen.success ? ctosScreen.data : null,
     faculty: (r.faculty as Faculty | null) ?? null,
     carousel: carousel && Array.isArray(carousel.scenes) ? carousel : base.carousel,
     theme: theme.success ? theme.data.theme : null,
@@ -86,6 +94,8 @@ export function applyDesired(state: AgentState, desired: Record<string, unknown>
   const config = facultyConfig.safeParse(desired.facultyConfig);
   const audio = audioSettingsSet.shape.payload.safeParse(desired.audioSettings);
   const emergency = emergencySet.shape.payload.safeParse(desired.emergency);
+  // Complete state too: a desired state without a ctOS screen means it was closed, even if the command was missed.
+  const ctosScreen = ctosScreenSet.shape.payload.safeParse(desired.ctosScreen);
   // Complete state: a desired state without a theme means the theme was taken away, even if the command was missed.
   const theme = themeSet.shape.payload.safeParse({ theme: desired.theme ?? null });
   const announcements: Record<string, Announce> = {};
@@ -101,6 +111,7 @@ export function applyDesired(state: AgentState, desired: Record<string, unknown>
     announcements,
     emergency: emergency.success ? emergency.data : null,
     endNotice: emergency.success ? null : state.endNotice,
+    ctosScreen: ctosScreen.success ? ctosScreen.data : null,
     clockOffsetMs: serverTime - deviceNow,
   };
 }
@@ -135,6 +146,20 @@ export function applyCommand(state: AgentState, message: ServerMessage, deviceNo
         endNotice: text ? { emergencyId: message.payload.emergencyId, message: text, shownAt: deviceNow + state.clockOffsetMs, durationMs } : null,
       };
     }
+    case "ctos.screen.set":
+      return { ...state, ctosScreen: message.payload };
+    case "ctos.screen.draw": {
+      // Strokes for a screen that is not the one open (it was closed or replaced meanwhile) are dropped.
+      if (!state.ctosScreen || state.ctosScreen.screenId !== message.payload.screenId) return state;
+      const kept = message.payload.clear ? [] : state.ctosScreen.strokes;
+      const strokes = [...kept, ...message.payload.strokes].slice(-CTOS_SCREEN_LIMITS.strokesPerScreen);
+      return { ...state, ctosScreen: { ...state.ctosScreen, strokes } };
+    }
+    case "ctos.screen.clear": {
+      const { screenId } = message.payload;
+      if (!state.ctosScreen || (screenId !== "*" && screenId !== state.ctosScreen.screenId)) return state;
+      return { ...state, ctosScreen: null };
+    }
     default:
       return state;
   }
@@ -166,8 +191,9 @@ export function prune(state: AgentState, deviceNow: number): AgentState {
   const now = deviceNow + state.clockOffsetMs;
   const announcements = Object.fromEntries(Object.entries(state.announcements).filter(([, a]) => a.expiresAt === undefined || a.expiresAt > now));
   const endNotice = state.endNotice && state.endNotice.shownAt + state.endNotice.durationMs > now ? state.endNotice : null;
-  const changed = Object.keys(announcements).length !== Object.keys(state.announcements).length || endNotice !== state.endNotice;
-  return changed ? { ...state, announcements, endNotice } : state;
+  const ctosScreen = state.ctosScreen?.expiresAt !== undefined && state.ctosScreen.expiresAt <= now ? null : state.ctosScreen;
+  const changed = Object.keys(announcements).length !== Object.keys(state.announcements).length || endNotice !== state.endNotice || ctosScreen !== state.ctosScreen;
+  return changed ? { ...state, announcements, endNotice, ctosScreen } : state;
 }
 
 /** The font files of the current theme. */
@@ -262,6 +288,17 @@ export function toViewState(state: AgentState, rt: Runtime): ViewState {
     })),
     emergency: state.emergency ? emergencyView(state.emergency) : null,
     endNotice: state.endNotice ? { message: state.endNotice.message, shownAt: state.endNotice.shownAt, durationMs: state.endNotice.durationMs } : null,
+    ctosScreen: state.ctosScreen
+      ? {
+          screenId: state.ctosScreen.screenId,
+          tab: state.ctosScreen.tab,
+          kind: state.ctosScreen.kind,
+          ...(state.ctosScreen.title && { title: state.ctosScreen.title }),
+          lines: state.ctosScreen.lines,
+          strokes: state.ctosScreen.strokes,
+          ...(state.ctosScreen.expiresAt !== undefined && { expiresAt: state.ctosScreen.expiresAt }),
+        }
+      : null,
     weather: state.config.widgets.weather ? rt.weather : null,
     theme: state.theme ? themeView(state.theme, rt) : null,
     logoUrl: logo && rt.has(logo) ? rt.urlOf(logo) : null,

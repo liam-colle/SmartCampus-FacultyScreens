@@ -23,6 +23,8 @@ export interface ControllerDeps {
   publish: (message: LiveMessage) => void;
   now?: () => number;
   version: string;
+  /** Restarts the program (`app`) or the machine (`system`). Resolves with the reason it cannot, or null when it is under way. */
+  restart: (mode: "app" | "system") => Promise<string | null>;
 }
 
 const inQuietHours = (hhmm: { enabled: boolean; from: string; to: string }, at: Date) => {
@@ -148,6 +150,9 @@ export class Controller {
     }
 
     switch (message.type) {
+      case "device.restart":
+        void this.restart(message.id, message.payload.mode);
+        return;
       case "carousel.set":
         // Not awaited: a download of minutes must not hold up the commands behind it.
         void this.activateCarousel(message.id, message.payload.scenes, message.payload.updatedAt);
@@ -200,6 +205,22 @@ export class Controller {
     } finally {
       if (this.carouselJob === job) this.carouselJob = null;
     }
+  }
+
+  /**
+   * Acknowledged before it is done, because after it there is nobody left to acknowledge. A restart that cannot be done is
+   * said so with a nack, never pretended.
+   */
+  private async restart(id: string, mode: "app" | "system"): Promise<void> {
+    this.remember(id);
+    const refusal = await this.deps.restart(mode);
+    if (refusal) {
+      this.sink?.send("nack", nackPayload(id, refusal));
+      log("warn", "restart refused", { mode, reason: refusal });
+      return;
+    }
+    this.ack(id);
+    log("info", "restarting", { mode });
   }
 
   private async playAudio(message: Extract<ServerMessage, { type: "audio.play" }>): Promise<void> {

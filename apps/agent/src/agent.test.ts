@@ -37,6 +37,7 @@ function agent(opts: { serve?: (id: string) => Promise<{ data: Buffer; contentTy
   };
   const states = new StateStore(dir);
   const published: LiveMessage[] = [];
+  const restarts: string[] = [];
   const controller = new Controller({
     initial: states.load(),
     seen: states.loadSeen(),
@@ -46,6 +47,10 @@ function agent(opts: { serve?: (id: string) => Promise<{ data: Buffer; contentTy
     saveSeen: (ids) => states.saveSeen(ids),
     publish: (m) => published.push(m),
     version: "test",
+    restart: async (mode) => {
+      restarts.push(mode);
+      return mode === "system" ? "no command" : null;
+    },
   });
   const events: string[] = [];
   running = new DeviceLink({
@@ -59,7 +64,7 @@ function agent(opts: { serve?: (id: string) => Promise<{ data: Buffer; contentTy
     events.push(event.type === "message" ? event.message.type : event.type);
     await controller.onEvent(event);
   }, stop.signal);
-  return { controller, events, published, fetches, dir };
+  return { controller, events, published, fetches, dir, restarts };
 }
 
 const until = async (check: () => boolean, ms = 4_000) => {
@@ -369,5 +374,29 @@ describe("audio", () => {
     const id = gateway.send("audio.play", play());
     await gateway.waitFor("nack", (m) => m.payload.ref === id);
     expect(a.published.some((m) => m.type === "audio")).toBe(false);
+  });
+});
+
+describe("ctOS screens and restarts", () => {
+  it("opens a ctOS screen, takes strokes for it, and ends it", async () => {
+    const a = agent();
+    await until(() => a.controller.view().online);
+    gateway.send("ctos.screen.set", { screenId: "S1", tab: "Notes", kind: "canvas", lines: [], strokes: [] });
+    await until(() => a.controller.view().ctosScreen?.tab === "Notes");
+    const stroke = { color: "#ff2d3f", width: 4, points: [[0.1, 0.1], [0.4, 0.5]] as Array<[number, number]> };
+    gateway.send("ctos.screen.draw", { screenId: "S1", strokes: [stroke], clear: false });
+    await until(() => a.controller.view().ctosScreen?.strokes.length === 1);
+    gateway.send("ctos.screen.clear", { screenId: "*" });
+    await until(() => a.controller.view().ctosScreen === null);
+  });
+
+  it("restarts its program when asked, and says no when the machine cannot be restarted", async () => {
+    const a = agent();
+    await until(() => a.controller.view().online);
+    gateway.send("device.restart", { mode: "app" });
+    await until(() => a.restarts.includes("app"));
+    gateway.send("device.restart", { mode: "system" });
+    const nack = await gateway.waitFor("nack");
+    expect(nack.payload.reason).toBe("no command");
   });
 });

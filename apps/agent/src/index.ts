@@ -1,3 +1,4 @@
+import { spawn } from "node:child_process";
 import { join } from "node:path";
 import { signedFetcher } from "./assets/downloader.js";
 import { AssetCache } from "./assets/cache.js";
@@ -51,6 +52,18 @@ async function main() {
     saveSeen: (ids) => states.saveSeen(ids),
     publish: (m) => local?.broadcast(m),
     version: VERSION,
+    restart: async (mode) => {
+      if (mode === "system") {
+        if (!config.rebootCommand) return "This screen has no command to restart the machine (REBOOT_COMMAND is not set)";
+        const [command, ...args] = config.rebootCommand;
+        // Late enough for the acknowledgement to leave first.
+        setTimeout(() => spawn(command!, args, { detached: true, stdio: "ignore" }).on("error", (err) => log("error", "reboot failed", { error: errorMessage(err) })).unref(), 1_500).unref();
+        return null;
+      }
+      // The program ends and whatever runs it (the container policy, the service) starts it again.
+      setTimeout(() => void shutdown(), 1_500).unref();
+      return null;
+    },
   });
   controllerRef.current = controller;
 

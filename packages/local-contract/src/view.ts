@@ -142,6 +142,25 @@ export interface EmergencyView {
   loud: boolean;
 }
 
+/** A line an AI drew on the ctOS screen. Points are shares of the width and the height of the drawing area. */
+export interface CtosStrokeView {
+  color: string;
+  width: number;
+  points: Array<[number, number]>;
+}
+
+/** A screen of ctOS shown over the board: a note, an emergency of ctOS, or a page an AI draws on. */
+export interface CtosScreenView {
+  screenId: string;
+  tab: string;
+  kind: "canvas" | "text" | "emergency";
+  title?: string;
+  lines: string[];
+  strokes: CtosStrokeView[];
+  /** The screen closes itself at this time. */
+  expiresAt?: number;
+}
+
 export interface EndNoticeView {
   message: string;
   shownAt: number;
@@ -172,6 +191,8 @@ export interface ViewState {
   announcements: AnnouncementView[];
   emergency: EmergencyView | null;
   endNotice: EndNoticeView | null;
+  /** A ctOS screen, drawn above everything but a SmartCampus emergency. Null: none. */
+  ctosScreen: CtosScreenView | null;
   weather: WeatherView | null;
   /** Null: the page's own look. */
   theme: ThemeView | null;
@@ -202,6 +223,7 @@ export const emptyViewState = (): ViewState => ({
   announcements: [],
   emergency: null,
   endNotice: null,
+  ctosScreen: null,
   weather: null,
   theme: null,
   logoUrl: null,

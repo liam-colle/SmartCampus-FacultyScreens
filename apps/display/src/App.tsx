@@ -1,6 +1,7 @@
 import { VolumeX, WifiOff } from "lucide-react";
 import { useEffect, useRef, useSyncExternalStore } from "react";
 import { showsBoard, visibleEndNotice, type LiveMessage } from "@smartcampus/faculty-local";
+import { CtosScreen } from "./components/CtosScreen";
 import { EmergencyScreen } from "./components/Emergency";
 import { EndNotice } from "./components/EndNotice";
 import { FallbackBoundary } from "./components/FallbackBoundary";
@@ -122,6 +123,17 @@ function Screen() {
         </div>
         <FallbackBoundary key={emergency.emergencyId} fallback={plain}>
           <EmergencyScreen emergency={emergency} config={state.config} theme={state.theme} />
+        </FallbackBoundary>
+      </>
+    );
+  }
+  // A screen of ctOS opens over the board, and gives way to every alert of the campus above.
+  if (state.ctosScreen) {
+    return (
+      <>
+        {screen}
+        <FallbackBoundary key={state.ctosScreen.screenId} fallback={null}>
+          <CtosScreen screen={state.ctosScreen} />
         </FallbackBoundary>
       </>
     );
