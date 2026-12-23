@@ -208,6 +208,8 @@ export interface ViewState {
   theme: ThemeView | null;
   logoUrl: string | null;
   audio: { volume: number; quietHours: { enabled: boolean; from: string; to: string } };
+  /** The language of the campus ("fr", "en"), when the server has said. */
+  locale?: string | null;
 }
 
 /** Messages of the local socket, agent to page. The page sends nothing. */

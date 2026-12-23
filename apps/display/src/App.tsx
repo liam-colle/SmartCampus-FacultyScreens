@@ -18,6 +18,7 @@ import { useLive } from "./lib/useLive";
 import { useNow } from "./lib/useNow";
 import { useRotation } from "./lib/useRotation";
 import { useTheme } from "./lib/useTheme";
+import { setLocale, t } from "./lib/i18n";
 
 const inWindow = (w: { enabled: boolean; from: string; to: string }, at: Date) => {
   if (!w.enabled) return false;
@@ -31,8 +32,7 @@ function SoundNotice() {
   const blocked = useSyncExternalStore(subscribeBlocked, soundBlocked);
   return blocked ? (
     <div className="sound-notice" role="alert">
-      <VolumeX aria-hidden /> Sound is blocked by the browser. Touch the screen to turn it on.
-    </div>
+      <VolumeX aria-hidden />{t("Sound is blocked by the browser. Touch the screen to turn it on.")}</div>
   ) : null;
 }
 
@@ -74,6 +74,8 @@ function Screen() {
     (message) => rtc.current!.handle(message),
   );
   sendRef.current = send;
+  // Before anything is drawn, so every string of this render is in the language of the campus.
+  setLocale(state.locale);
   const now = useNow(state.clockOffsetMs);
   const page = useRotation(state.config, state.scenes, now);
   // While an emergency or its end notice is on screen the theme is off, except what it says about alerts (fonts, frame, corners, dark backgrounds).
@@ -132,7 +134,7 @@ function Screen() {
       <Scene scene={page.scene} state={state} now={now} />
       {(!state.online || !connected) && (
         <div className="offline" role="status">
-          <WifiOff aria-hidden /> {connected ? "Offline, showing the last known content" : "Waiting for the screen agent"}
+          <WifiOff aria-hidden /> {connected ? t("Offline, showing the last known content") : t("Waiting for the screen agent")}
         </div>
       )}
     </div>

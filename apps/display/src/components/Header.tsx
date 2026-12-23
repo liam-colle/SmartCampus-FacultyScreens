@@ -1,3 +1,4 @@
+import { t } from "../lib/i18n";
 import { Cloud, CloudRain, Sun } from "lucide-react";
 import type { ConfigView, WeatherView } from "@smartcampus/faculty-local";
 import { dateParts, timeOf } from "../lib/format";
@@ -11,8 +12,8 @@ function WeatherIcon({ code }: { code: number }) {
 /** Who the screen belongs to on the left, the date, the weather and the time on the right. */
 export function Header({ config, logoUrl, weather, now }: { config: ConfigView; logoUrl: string | null; weather: WeatherView | null; now: number }) {
   const { weekday, date } = dateParts(now);
-  const title = config.site.name || "Faculty information";
-  const subtitle = config.site.subtitle || "Information board";
+  const title = config.site.name || t("Faculty information");
+  const subtitle = config.site.subtitle || t("Information board");
   return (
     <header className="header">
       <div className="header-brand">

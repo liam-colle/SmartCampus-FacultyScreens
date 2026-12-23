@@ -9,6 +9,7 @@ import {
   type ViewState,
 } from "@smartcampus/faculty-local";
 import { range } from "../lib/format";
+import { t } from "../lib/i18n";
 
 const PHASE_LABEL = { now: "NOW", next: "NEXT", later: "LATER" } as const;
 const STATUS_LABEL = { "in-use": "In use", reserved: "Reserved" } as const;
@@ -20,19 +21,17 @@ function EventsPanel({ reservations, now }: { reservations: readonly Reservation
     <section className="card events" aria-labelledby="events-title">
       <div className="card-head">
         <h2 id="events-title">
-          <CalendarDays aria-hidden /> Current events
-        </h2>
+          <CalendarDays aria-hidden />{t("Current events")}</h2>
         <span className="today">
-          <i aria-hidden /> Today
-        </span>
+          <i aria-hidden />{t("Today")}</span>
       </div>
-      {events.length === 0 && <p className="empty">Nothing is scheduled for the rest of the day.</p>}
+      {events.length === 0 && <p className="empty">{t("Nothing is scheduled for the rest of the day.")}</p>}
       <ul className="event-list">
         {events.map((e) => (
           <li key={e.id} className="event">
             <div className="event-time">
               <strong>{range(e.start, e.end)}</strong>
-              <span className={`pill pill-${e.phase}`}>{PHASE_LABEL[e.phase]}</span>
+              <span className={`pill pill-${e.phase}`}>{t(PHASE_LABEL[e.phase])}</span>
             </div>
             <div className="event-what">
               <strong>{e.title}</strong>
@@ -51,11 +50,10 @@ function RoomsPanel({ reservations, now }: { reservations: readonly ReservationV
     <section className="card rooms" aria-labelledby="rooms-title">
       <div className="card-head">
         <h2 id="rooms-title">
-          <DoorOpen aria-hidden /> Reserved rooms
-        </h2>
+          <DoorOpen aria-hidden />{t("Reserved rooms")}</h2>
       </div>
       {rows.length === 0 ? (
-        <p className="empty">No room is booked.</p>
+        <p className="empty">{t("No room is booked.")}</p>
       ) : (
         <table>
           <colgroup>
@@ -79,7 +77,7 @@ function RoomsPanel({ reservations, now }: { reservations: readonly ReservationV
                 <td>{range(r.start, r.end)}</td>
                 <td className="room-for">{r.title}</td>
                 <td>
-                  <span className={`pill pill-${r.status}`}>{STATUS_LABEL[r.status]}</span>
+                  <span className={`pill pill-${r.status}`}>{t(STATUS_LABEL[r.status])}</span>
                 </td>
               </tr>
             ))}
@@ -96,10 +94,9 @@ function AnnouncementsPanel({ announcements, now }: { announcements: readonly An
     <section className="card announcements" aria-labelledby="announcements-title">
       <div className="card-head">
         <h2 id="announcements-title">
-          <Megaphone aria-hidden /> Announcements
-        </h2>
+          <Megaphone aria-hidden />{t("Announcements")}</h2>
       </div>
-      {shown.length === 0 && <p className="empty">No announcement.</p>}
+      {shown.length === 0 && <p className="empty">{t("No announcement.")}</p>}
       <ul>
         {shown.map((a) => (
           <li key={a.id} className={`announcement priority-${a.priority}`}>
@@ -116,7 +113,7 @@ function AnnouncementsPanel({ announcements, now }: { announcements: readonly An
 function NewsCard({ item }: { item: NewsView }) {
   return (
     <li className={`news-card priority-${item.priority}`}>
-      <b className={`ticker-tag tag-${item.priority}`}>{PRIORITY_LABEL[item.priority]}</b>
+      <b className={`ticker-tag tag-${item.priority}`}>{t(PRIORITY_LABEL[item.priority])}</b>
       <div>
         <strong>{item.title}</strong>
         {item.text && <p>{item.text}</p>}
@@ -134,11 +131,10 @@ export function NewsTile({ state, now }: { state: ViewState; now: number }) {
       <section className="card news" aria-labelledby="news-title">
         <div className="card-head">
           <h2 id="news-title">
-            <Newspaper aria-hidden /> News
-          </h2>
+            <Newspaper aria-hidden />{t("News")}</h2>
         </div>
         {news.length === 0 ? (
-          <p className="empty">No news at the moment.</p>
+          <p className="empty">{t("No news at the moment.")}</p>
         ) : (
           <ul className="news-list">
             {news.map((n) => (

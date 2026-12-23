@@ -3,6 +3,7 @@ import Hls from "hls.js";
 import { useEffect, useRef, useState } from "react";
 import type { TileView } from "@smartcampus/faculty-local";
 import { useSilenced } from "../../lib/silence";
+import { t } from "../../lib/i18n";
 
 const text = (v: unknown) => (typeof v === "string" ? v : "");
 const isHttp = (u: string) => /^https?:\/\//i.test(u);
@@ -104,8 +105,7 @@ export function StreamTile({ tile }: { tile: TileView }) {
       {label && <div className="tile-caption">{label}</div>}
       {down && (
         <div className="tile-down" role="status">
-          <VideoOff aria-hidden /> Stream unavailable, trying again
-        </div>
+          <VideoOff aria-hidden />{t("Stream unavailable, trying again")}</div>
       )}
     </div>
   );
@@ -114,7 +114,7 @@ export function StreamTile({ tile }: { tile: TileView }) {
 /** A live radio: the station on screen and the sound from its stream. Muted, it only shows the station. */
 export function RadioTile({ tile }: { tile: TileView }) {
   const url = text(tile.settings.url);
-  const label = text(tile.settings.label) || "Live radio";
+  const label = text(tile.settings.label) || t("Live radio");
   const silenced = useSilenced();
   const muted = silenced || tile.settings.muted === true;
   const audio = useRef<HTMLAudioElement>(null);
@@ -153,7 +153,7 @@ export function RadioTile({ tile }: { tile: TileView }) {
       <audio ref={audio} muted={muted} />
       <Radio aria-hidden className={failed || muted ? "" : "on-air"} />
       <strong>{label}</strong>
-      <span>{failed ? "Reconnecting…" : muted ? "Sound off" : "On air"}</span>
+      <span>{failed ? t("Reconnecting…") : muted ? t("Sound off") : t("On air")}</span>
     </div>
   );
 }
@@ -173,7 +173,7 @@ export function YoutubeTile({ tile }: { tile: TileView }) {
     <iframe
       className="tile-frame"
       src={`https://www.youtube-nocookie.com/embed/${id}?${params}`}
-      title="YouTube"
+      title={t("YouTube")}
       allow="autoplay; encrypted-media"
       sandbox="allow-scripts allow-same-origin"
       // YouTube refuses an embed that does not say where it is shown from.
