@@ -1,6 +1,7 @@
 import { Users } from "lucide-react";
 import { effectiveStaff, type ViewState } from "@smartcampus/faculty-local";
 import { timeOf } from "../lib/format";
+import { t } from "../lib/i18n";
 
 const LABEL = { available: "Available", busy: "Busy", away: "Away", absent: "Absent" } as const;
 
@@ -12,10 +13,9 @@ export function StaffBoard({ state, now }: { state: ViewState; now: number }) {
       <section className="card" aria-labelledby="staff-title">
         <div className="card-head">
           <h2 id="staff-title">
-            <Users aria-hidden /> Staff availability
-          </h2>
+            <Users aria-hidden />{t("Staff availability")}</h2>
         </div>
-        {staff.length === 0 && <p className="empty">No staff member is listed.</p>}
+        {staff.length === 0 && <p className="empty">{t("No staff member is listed.")}</p>}
         <ul className="staff-grid">
           {staff.map((s) => (
             <li key={s.id} className="staff-card">

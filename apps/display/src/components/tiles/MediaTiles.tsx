@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import type { TileView } from "@smartcampus/faculty-local";
 import { useSilenced } from "../../lib/silence";
+import { t } from "../../lib/i18n";
 
 const text = (v: unknown) => (typeof v === "string" ? v : "");
 const fitOf = (tile: TileView) => (tile.settings.fit === "cover" ? "cover" : "contain");
@@ -44,7 +45,7 @@ export function WebTile({ tile }: { tile: TileView }) {
       key={`${url}:${reload}`}
       className="tile-frame"
       src={url}
-      title="Web page"
+      title={t("Web page")}
       // A third-party page may run its own scripts but gets no access to the screen's page, and no referrer.
       sandbox="allow-scripts allow-same-origin allow-forms"
       referrerPolicy="no-referrer"

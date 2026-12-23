@@ -43,6 +43,8 @@ export interface AgentState {
   /** The ctOS screen that is open, with what was drawn on it so far. */
   ctosScreen: CtosScreen | null;
   audio: AudioSettings;
+  /** The language of the campus, as the server says it ("fr", "en"). Null until it has said. */
+  locale: string | null;
   clockOffsetMs: number;
 }
 
@@ -56,6 +58,7 @@ export const initialState = (): AgentState => ({
   endNotice: null,
   ctosScreen: null,
   audio: audioSettingsSet.shape.payload.parse({ volume: 80, quietHours: {} }),
+  locale: null,
   clockOffsetMs: 0,
 });
 
@@ -82,6 +85,7 @@ export function reviveState(raw: unknown): AgentState {
     theme: theme.success ? theme.data.theme : null,
     announcements: typeof r.announcements === "object" && r.announcements ? (r.announcements as Record<string, Announce>) : {},
     endNotice: (r.endNotice as AgentState["endNotice"]) ?? null,
+    locale: typeof r.locale === "string" ? r.locale : null,
     clockOffsetMs: typeof r.clockOffsetMs === "number" ? r.clockOffsetMs : 0,
   };
 }
@@ -112,6 +116,7 @@ export function applyDesired(state: AgentState, desired: Record<string, unknown>
     emergency: emergency.success ? emergency.data : null,
     endNotice: emergency.success ? null : state.endNotice,
     ctosScreen: ctosScreen.success ? ctosScreen.data : null,
+    locale: typeof desired.locale === "string" ? desired.locale : state.locale,
     clockOffsetMs: serverTime - deviceNow,
   };
 }
@@ -309,5 +314,6 @@ export function toViewState(state: AgentState, rt: Runtime): ViewState {
     theme: state.theme ? themeView(state.theme, rt) : null,
     logoUrl: logo && rt.has(logo) ? rt.urlOf(logo) : null,
     audio: state.audio,
+    locale: state.locale,
   };
 }

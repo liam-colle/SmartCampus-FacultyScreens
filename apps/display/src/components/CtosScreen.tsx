@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import type { CtosScreenView } from "@smartcampus/faculty-local";
+import { t } from "../lib/i18n";
 
 /**
  * The wordmark of ctOS, drawn here so it needs no file. Its letters are cut out of the block, so the colour is the one of
@@ -7,7 +8,7 @@ import type { CtosScreenView } from "@smartcampus/faculty-local";
  */
 function CtosMark() {
   return (
-    <svg className="ctos-mark" viewBox="0 0 204 52" role="img" aria-label="ctOS">
+    <svg className="ctos-mark" viewBox="0 0 204 52" role="img" aria-label={t("ctOS")}>
       <mask id="ctos-cut">
         <path d="M10 0H120V52H0V10Z" fill="#fff" />
         <g transform="translate(65 6)" fill="none" stroke="#000" strokeWidth="8">
@@ -77,7 +78,7 @@ function LiveSource({ stream, frame }: { stream: MediaStream | null; frame: stri
   }, [stream]);
   return (
     <>
-      {frame ? <img className="ctos-media" src={frame} alt="" /> : !playing && <div className="ctos-wait">Waiting for the picture…</div>}
+      {frame ? <img className="ctos-media" src={frame} alt="" /> : !playing && <div className="ctos-wait">{t("Waiting for the picture…")}</div>}
       {stream && <video ref={ref} className="ctos-media" style={{ opacity: playing ? 1 : 0 }} autoPlay muted playsInline />}
     </>
   );
